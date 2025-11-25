@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="page-title">اختبار القراءة | نادي القراءة</title>
+
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f4f4f4;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px 0;
+            text-align: center;
+        }
+        .container {
+            width: 90%;
+            max-width: 700px;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        h1, h2 {
+            color: #007bff;
+            margin-bottom: 20px;
+        }
+        p {
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        .question-card {
+            margin-bottom: 25px;
+            text-align: right;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+        }
+        textarea {
+            width: 98%;
+            min-height: 80px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            margin-top: 10px;
+            resize: vertical;
+            font-size: 1em;
+        }
+        .submit-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.2em;
+            margin-top: 20px;
+            transition: background-color 0.2s;
+        }
+        .submit-btn:hover {
+            background-color: #218838;
+        }
+        #result-area {
+            display: none;
+            text-align: center;
+        }
+        .share-btn {
+            background-color: #1DA1F2;
+            margin-top: 15px;
+        }
+        .share-btn:hover {
+            background-color: #0d8ddb;
+        }
+        .telegram-btn {
+            background-color: #0088cc;
+        }
+        .telegram-btn:hover {
+            background-color: #006699;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="quiz-area">
+        <h1 id="novel-title">جاري تحميل الرواية...</h1>
+        <p id="discussion-info">شاركنا رأيك في أهم محاور الرواية قبل سبيس التحليل يوم [التاريخ].</p>
+
+        <form id="questions-form">
+            </form>
+
+        <button id="submit-quiz" class="submit-btn" onclick="collectAnswers()">اكتشف نتائج الآراء وشاركها</button>
+    </div>
+
+    <div id="result-area">
+        <h2>أحسنت! هذا ملخص لآرائك:</h2>
+        <div id="summary-display" style="text-align: right; border: 1px dashed #ccc; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            </div>
+
+        <button class="submit-btn share-btn" onclick="shareOnTwitter()">🔥 شارك آراءك على تويتر الآن</button>
+        <button class="submit-btn telegram-btn" onclick="goToTelegram()">انضم لمجموعة النقاش الآن</button>
+    </div>
+</div>
+
+<script>
+    let novelData = {};
+    let answers = {};
+
+    // 1. دالة تحميل البيانات من ملف JSON
+    async function loadQuestions() {
+        try {
+            const response = await fetch('data.json');
+            if (!response.ok) {
+                throw new Error('حدث خطأ في تحميل ملف البيانات (data.json)');
+            }
+            novelData = await response.json();
+            displayQuiz();
+        } catch (error) {
+            console.error("خطأ:", error);
+            document.getElementById('quiz-area').innerHTML = '<h1>عفواً، لم نتمكن من تحميل أسئلة الرواية الحالية.</h1>';
+        }
+    }
+
+    // 2. دالة عرض الأسئلة في النموذج
+    function displayQuiz() {
+        document.getElementById('page-title').innerText = `${novelData.novel_title} | اختبار القراءة`;
+        document.getElementById('novel-title').innerText = novelData.novel_title;
+        document.getElementById('discussion-info').innerText = `شاركنا رأيك في أهم محاور الرواية قبل سبيس التحليل يوم ${novelData.discussion_date}.`;
+
+        const form = document.getElementById('questions-form');
+        let html = '';
+
+        novelData.questions.forEach((q, index) => {
+            // نستخدم مؤشر (index + 1) لعرض ترقيم الأسئلة
+            html += `
+                <div class="question-card">
+                    <label for="${q.id}"><strong>${(index + 1)}. ${q.text}</strong></label>
+                    <textarea id="${q.id}" required placeholder="اكتب رأيك هنا في سطر أو سطرين..."></textarea>
+                </div>
+            `;
+        });
+        form.innerHTML = html;
+    }
+
+    // 3. دالة جمع الإجابات وعرض النتائج
+    function collectAnswers() {
+        const form = document.getElementById('questions-form');
+        if (!form.checkValidity()) {
+            alert("الرجاء الإجابة على جميع الأسئلة للمشاركة!");
+            return;
+        }
+
+        answers = {};
+        let summaryHtml = '';
+
+        novelData.questions.forEach((q) => {
+            const answerElement = document.getElementById(q.id);
+            const answerText = answerElement.value.trim();
+            answers[q.id] = answerText;
+
+            // عرض الملخص
+            // نستخدم عنوان السؤال (أول 50 حرف) كعنوان للفقرة في الملخص
+            const questionPreview = q.text.substring(0, 50).split('?')[0].split('.')[0].trim();
+            summaryHtml += `<p><strong>${questionPreview}... </strong> ${answerText.substring(0, 50)}...</p>`;
+        });
+
+        document.getElementById('summary-display').innerHTML = summaryHtml;
+        document.getElementById('quiz-area').style.display = 'none';
+        document.getElementById('result-area').style.display = 'block';
+    }
+
+    // 4. دالة المشاركة على تويتر
+    function shareOnTwitter() {
+        // نختار أهم 3 أسئلة للمشاركة (q1, q2, q3)
+        const q1Text = novelData.questions.find(q => q.id === 'q1')?.text.split('.')[0] || 'س1';
+        const q2Text = novelData.questions.find(q => q.id === 'q2')?.text.split('.')[0] || 'س2';
+        const q3Text = novelData.questions.find(q => q.id === 'q3')?.text.split('.')[0] || 'س3';
+
+        const answer1 = answers['q1'] || 'لم أجب';
+        const answer2 = answers['q2'] || 'لم أجب';
+        const answer3 = answers['q3'] || 'لم أجب';
+
+        const shareURL = "https://twitter.com/intent/tweet?text=";
+        const tweetText = encodeURIComponent(
+            `أجبت على أسئلة تحليل رواية "${novelData.novel_title}"!
+
+            📌 ${q1Text}: ${answer1.substring(0, 40)}...
+            📌 ${q2Text}: ${answer2.substring(0, 40)}...
+            📌 ${q3Text}: ${answer3.substring(0, 40)}...
+
+            شارك رأيك و انضم لتحليل الرواية يوم ${novelData.discussion_date}!
+            ${novelData.telegram_link}
+            #${novelData.novel_title.replace(/\s/g, '_')} #نادي_القراءة`
+        );
+
+        window.open(shareURL + tweetText, '_blank');
+    }
+
+    // 5. دالة التوجيه للتليجرام
+    function goToTelegram() {
+        window.open(novelData.telegram_link, '_blank');
+    }
+
+    // بدء العملية عند تحميل الصفحة
+    loadQuestions();
+</script>
+
+</body>
+</html>
